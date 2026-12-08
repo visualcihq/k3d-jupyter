@@ -1,0 +1,43 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  renders:
+    name: Test renders
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image the references were drawn in
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: k3d-build:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run the tests
+        # The comparison with k3d/test/references still runs; VisualCI gets every render either way.
+        continue-on-error: true
+        run: |
+          docker run --rm --shm-size=2g -e VISUALCI_OUT=/opt/app/src/visualci-images \
+            -v "$PWD":/opt/app/src -w /opt/app/src k3d-build:ci \
+            bash -lc "cd js && npm ci && cd ../k3d && python -m pytest"
+      - name: Let the runner read what the container wrote
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" visualci-images
+          find visualci-images -name '*.png' | wc -l
+      - uses: DocSpring/visualci/clients/github-action@v0.2.44
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-images

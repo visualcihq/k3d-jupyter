@@ -225,6 +225,11 @@ def compare(
         reference = None
 
         ref_name = name if mode == "simple" else mode + "/" + name
+        if os.environ.get("VISUALCI_OUT"):
+            # Every render, for VisualCI to compare with the one last approved on main.
+            visualci_path = os.path.join(os.environ["VISUALCI_OUT"], mode, name + ".png")
+            os.makedirs(os.path.dirname(visualci_path), exist_ok=True)
+            result.save(visualci_path)
         reference_path = os.path.join(REFERENCES_DIR, ref_name + ".png")
         if mode == "advanced" and not os.path.isfile(reference_path):
             reference_path = os.path.join(REFERENCES_DIR, name + ".png")
