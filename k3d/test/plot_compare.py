@@ -169,7 +169,7 @@ def prepare(depth_peels=0):
     pytest.headless.camera_reset()
 
 
-def compare(
+def _compare(
         name,
         only_canvas=True,
         threshold=DEFAULT_THRESHOLD,
@@ -286,5 +286,20 @@ def compare(
             % (name, mode, mismatch, budget, threshold, RESULTS_DIR)
         )
 
+    if len(modes) > 1 and pytest.plot.renderer != "simple":
+        pytest.plot.renderer = "simple"
+
+
+def compare(name, *args, modes=("simple", "advanced", "cinematic"), **kwargs):
+    """_compare, except that with VISUALCI_OUT set every mode is rendered and saved for VisualCI,
+    which compares them, even when an earlier mode differs from its reference."""
+    if not os.environ.get("VISUALCI_OUT"):
+        return _compare(name, *args, modes=modes, **kwargs)
+    for mode in modes:
+        try:
+            _compare(name, *args, modes=(mode,), **kwargs)
+        except AssertionError as error:
+            print(f"VisualCI: {mode}/{name} differs from its reference: {str(error).splitlines()[0]}")
+    # As _compare does after several modes: leave the plot in the simple renderer for the next test.
     if len(modes) > 1 and pytest.plot.renderer != "simple":
         pytest.plot.renderer = "simple"
