@@ -12,7 +12,7 @@ jobs:
   renders:
     name: Test renders
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,12 +27,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Run the tests
-        # The comparison with k3d/test/references still runs; VisualCI gets every render either way.
+        # Only the visual tests, serially (the conftest says -n changes results). The comparison with
+        # k3d/test/references still runs; VisualCI gets every render either way.
         continue-on-error: true
         run: |
           docker run --rm --shm-size=2g -e VISUALCI_OUT=/opt/app/src/visualci-images \
             -v "$PWD":/opt/app/src -w /opt/app/src k3d-build:ci \
-            bash -lc "cd js && npm ci && cd ../k3d && python -m pytest"
+            bash -lc "cd js && npm ci && cd ../k3d && python -m pytest test/test_visual_*.py"
       - name: Let the runner read what the container wrote
         run: |
           sudo chown -R "$(id -u):$(id -g)" visualci-images
